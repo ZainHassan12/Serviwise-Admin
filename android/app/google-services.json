@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "568541959653",
+    "project_id": "serviwise-v3",
+    "storage_bucket": "serviwise-v3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:568541959653:android:80717cbbab1314a4fd4b0c",
+        "android_client_info": {
+          "package_name": "com.example.serviwise_admin_webapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBfYgBNOIWmV5E0FGsBzcS9dE_X-p08SgE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:568541959653:android:8ee8900903b65b8afd4b0c",
+        "android_client_info": {
+          "package_name": "com.example.serviwise_frontend"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBfYgBNOIWmV5E0FGsBzcS9dE_X-p08SgE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
