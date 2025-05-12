@@ -1,7 +1,9 @@
+// lib/screens/dashboard/dashboard-screens/user-management-screen/user_management_screen.dart
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
-import 'package:serviwise_admin_webapp/screens/dashboard/dashboard-screens/user-management-screen/controller/user_management_controller.dart';
+import 'package:serviwise_admin_webapp/screens/dashboard/dashboard-screens/user-management-screen/user_details_screen.dart';
+import 'controller/user_management_controller.dart';
 
 class UserManagementScreen extends StatelessWidget {
   final ctrl = Get.put(UserManagementController());
@@ -26,7 +28,6 @@ class UserManagementScreen extends StatelessWidget {
                     IconButton(
                       icon: Icon(Icons.edit),
                       onPressed: () {
-                        // simple inline edit dialog
                         final nameC = TextEditingController(text: u.name);
                         final emailC = TextEditingController(text: u.email);
                         Get.defaultDialog(
@@ -52,42 +53,7 @@ class UserManagementScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                onTap: () {
-                  // show ride history
-                  Get.bottomSheet(
-                    FutureBuilder<List<SessionModel>>(
-                      future: ctrl.fetchUserSessions(u.id),
-                      builder: (ctx, snap) {
-                        if (!snap.hasData) return Center(child: CircularProgressIndicator());
-                        final sessions = snap.data!;
-                        return Container(
-                          height: 300,
-                          color: Colors.white,
-                          padding: EdgeInsets.all(16),
-                          child: Column(
-                            children: [
-                              Text('Rides for ${u.name}', style: TextStyle(fontSize: 18)),
-                              SizedBox(height: 8),
-                              Expanded(
-                                child: ListView.builder(
-                                  itemCount: sessions.length,
-                                  itemBuilder: (_, j) {
-                                    final s = sessions[j];
-                                    return ListTile(
-                                      title: Text(s.status),
-                                      subtitle: Text('With ${s.otherParty} at ${dateFmt.format(s.createdAt)}'),
-                                    );
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                    isScrollControlled: true,
-                  );
-                },
+                onTap: () => Get.to(() => UserDetailScreen(), arguments: u),
               ),
             );
           },
