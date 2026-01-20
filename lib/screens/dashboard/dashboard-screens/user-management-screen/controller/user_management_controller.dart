@@ -10,25 +10,25 @@ class UserModel {
   final String name;
   final String phoneNumber;
 
-  UserModel({
-    required this.id,
-    required this.name,
-    required this.phoneNumber,
-  });
+  UserModel({required this.id, required this.name, required this.phoneNumber});
 }
 
-/// Represents a session (ride), with its ID, status, the "other party" (provider ID if this is a user), 
+/// Represents a session (ride), with its ID, status, the "other party" details,
 /// and the creation timestamp.
 class SessionModel {
   final String id;
   final String status;
-  final String otherParty;
+  final String otherPartyId;
+  final String otherPartyName;
+  final String otherPartyPhone;
   final DateTime createdAt;
 
   SessionModel({
     required this.id,
     required this.status,
-    required this.otherParty,
+    required this.otherPartyId,
+    this.otherPartyName = 'Unknown',
+    this.otherPartyPhone = 'N/A',
     required this.createdAt,
   });
 }
@@ -36,10 +36,10 @@ class SessionModel {
 class UserManagementController extends GetxController {
   /// Observable list of all users
   final RxList<UserModel> users = <UserModel>[].obs;
-  
+
   /// Observable list of filtered users (for search)
   final RxList<UserModel> filteredUsers = <UserModel>[].obs;
-  
+
   /// Current search query
   final RxString searchQuery = ''.obs;
 
@@ -54,65 +54,116 @@ class UserManagementController extends GetxController {
     Logger.info('Fetching users');
     try {
       final snap = await FirebaseFirestore.instance.collection('users').get();
-      users.assignAll(snap.docs.map((d) {
-        final data = d.data();
-        return UserModel(
-          id: d.id,
-          name: data['name'] as String? ?? 'No Name',
-          phoneNumber: data['phoneNumber'] as String? ?? 'No Phone',
-        );
-      }).toList());
-      
+      users.assignAll(
+        snap.docs.map((d) {
+          final data = d.data();
+          return UserModel(
+            id: d.id,
+            name: data['name'] as String? ?? 'No Name',
+            phoneNumber: data['phoneNumber'] as String? ?? 'No Phone',
+          );
+        }).toList(),
+      );
+
       // Initialize filtered users with all users
       filteredUsers.assignAll(users);
-      
+
       Logger.success('Fetched ${users.length} users');
+      print('DEBUG: users fetched = ${users.length}');
     } catch (e) {
       Logger.error('Error fetching users: $e');
     }
   }
 
-  /// Filters users based on phone number containing the search query
+  /// Filters users based on phone number or name containing the search query
   void filterUsersByPhone(String query) {
     searchQuery.value = query;
-    
+
     if (query.isEmpty) {
       // If query is empty, show all users
       filteredUsers.assignAll(users);
     } else {
-      // Filter users whose phone number contains the query
-      filteredUsers.assignAll(users.where(
-        (user) => user.phoneNumber.contains(query)
-      ).toList());
+      // Filter users whose phone number or name contains the query
+      filteredUsers.assignAll(
+        users
+            .where(
+              (user) =>
+                  user.phoneNumber.contains(query) ||
+                  user.name.toLowerCase().contains(query.toLowerCase()),
+            )
+            .toList(),
+      );
     }
+    print(
+      'DEBUG: users.length = ${users.length}, filteredUsers.length = ${filteredUsers.length}',
+    );
   }
 
   /// Given a userId, fetch all sessions where 'userId' == userId.
-  /// Returns a list of SessionModel.
+  /// Returns a list of SessionModel with complete other party details.
   Future<List<SessionModel>> fetchUserSessions(String userId) async {
     Logger.info('Fetching sessions for user $userId');
     try {
-      final snap = await FirebaseFirestore.instance
-          .collection('sessions')
-          .where('userId', isEqualTo: userId)
-          .get();
+      final snap =
+          await FirebaseFirestore.instance
+              .collection('sessions')
+              .where('userId', isEqualTo: userId)
+              .get();
 
-      final list = snap.docs.map((d) {
-        final data = d.data();
-        return SessionModel(
-          id: d.id,
-          status: data['status'] as String? ?? 'unknown',
-          otherParty: data['providerId'] as String? ?? '',
-          createdAt: (data['createdAt'] as Timestamp).toDate(),
+      final List<SessionModel> sessions = [];
+
+      for (final doc in snap.docs) {
+        final data = doc.data();
+        final providerId = data['providerId'] as String? ?? '';
+
+        // Fetch provider details
+        final providerDetails = await _fetchUserDetails(providerId);
+
+        sessions.add(
+          SessionModel(
+            id: doc.id,
+            status: data['status'] as String? ?? 'unknown',
+            otherPartyId: providerId,
+            otherPartyName: providerDetails['name'] ?? 'Unknown Provider',
+            otherPartyPhone: providerDetails['phone'] ?? 'N/A',
+            createdAt: (data['createdAt'] as Timestamp).toDate(),
+          ),
         );
-      }).toList();
+      }
 
-      Logger.success('Fetched ${list.length} sessions for user $userId');
-      return list;
+      Logger.success('Fetched ${sessions.length} sessions for user $userId');
+      return sessions;
     } catch (e) {
       Logger.error('Error fetching sessions for user $userId: $e');
       return [];
     }
+  }
+
+  /// Fetch user details (name and phone) from Firestore
+  Future<Map<String, String>> _fetchUserDetails(String userId) async {
+    if (userId.isEmpty) {
+      return {'name': 'Unknown', 'phone': 'N/A'};
+    }
+
+    try {
+      final userDoc =
+          await FirebaseFirestore.instance
+              .collection('users')
+              .doc(userId)
+              .get();
+
+      if (userDoc.exists) {
+        final userData = userDoc.data();
+        return {
+          'name': userData?['name'] as String? ?? 'Unknown',
+          'phone': userData?['phoneNumber'] as String? ?? 'N/A',
+        };
+      }
+    } catch (e) {
+      Logger.error('Error fetching user details for $userId: $e');
+    }
+
+    return {'name': 'Unknown', 'phone': 'N/A'};
   }
 
   /// Deletes a user document from Firestore and removes it from the local list.
@@ -121,10 +172,10 @@ class UserManagementController extends GetxController {
     try {
       await FirebaseFirestore.instance.collection('users').doc(id).delete();
       users.removeWhere((u) => u.id == id);
-      
+
       // Also remove from filtered list
       filteredUsers.removeWhere((u) => u.id == id);
-      
+
       Logger.success('Deleted user $id');
     } catch (e) {
       Logger.error('Error deleting user $id: $e');
@@ -141,10 +192,9 @@ class UserManagementController extends GetxController {
       });
       Logger.success('Updated user ${u.id}');
       Get.snackbar('Success', 'User updated');
-      
+
       await fetchUsers();
-      
-      // Re-apply current filter if any
+
       if (searchQuery.isNotEmpty) {
         filterUsersByPhone(searchQuery.value);
       }
